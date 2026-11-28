@@ -1,6 +1,6 @@
 # Iron Covenant
 
-A browser-first first-person mech combat game built with Three.js. Pilot a heavy assault mech across three battlefields, manage heat, and fight waves of hostile machines.
+A browser-first mech combat game built with Three.js. Pilot a heavy assault mech across three battlefields, manage heat, and fight waves of hostile machines. The default view is third person, slightly above and behind the mech; press `V` to switch to cockpit view.
 
 ## Run locally
 
@@ -23,6 +23,7 @@ Open `http://localhost:4173`. ES modules do not work from a `file://` URL.
 | Switch weapon | `1` `2` `3` or `Q` | WEAPON button |
 | Reload | `R` | RELOAD button |
 | Pause / release pointer | `Esc` | — |
+| Toggle camera view | `V` | VIEW button |
 
 ## Battlefields
 

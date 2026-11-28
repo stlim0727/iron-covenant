@@ -76,7 +76,7 @@ touchControls.id = 'touch-controls';
 touchControls.innerHTML = `
   <div id="touch-look"></div>
   <div id="joystick"><div id="joystick-knob"></div></div>
-  <div id="touch-actions"><button id="touch-weapon">WEAPON ▸</button><button id="touch-reload">RELOAD</button></div>
+  <div id="touch-actions"><button id="touch-view">VIEW</button><button id="touch-weapon">WEAPON ▸</button><button id="touch-reload">RELOAD</button></div>
   <button id="touch-fire">FIRE</button>
 `;
 app.appendChild(touchControls);
@@ -122,8 +122,8 @@ function showMenu() {
   overlay.innerHTML = `
     <div class="card">
       <h1>IRON <em>COVENANT</em></h1>
-      <div class="tagline">HEAVY MECH COMBAT // FIRST PERSON</div>
-      <p>Pilot a 30-ton assault mech. Your legs carry the mass; your torso and weapons track independently. Heat is the enemy as much as the opposing pilots.</p>
+      <div class="tagline">HEAVY MECH COMBAT // THIRD PERSON</div>
+      <p>Pilot a 30-ton assault mech. Your legs carry the mass; your torso and weapons track independently. Heat is the enemy as much as the opposing pilots. Start in third person; toggle to cockpit view with V.</p>
       <div style="display:flex;gap:10px;margin-bottom:22px">${cards}</div>
       <div class="keys">
         <div><span>MOVE</span><b>W A S D</b></div>
@@ -132,6 +132,7 @@ function showMenu() {
         <div><span>SPRINT</span><b>SHIFT</b></div>
         <div><span>SWITCH WEAPON</span><b>1 2 3 / Q</b></div>
         <div><span>RELOAD / PAUSE</span><b>R / ESC</b></div>
+        <div><span>TOGGLE VIEW</span><b>V</b></div>
       </div>
       <button id="start-btn">DEPLOY</button>
       <div class="hint">CLICK TO CAPTURE POINTER · ESC TO RELEASE</div>
@@ -299,7 +300,7 @@ function update(dt) {
   if (!running) return;
   player.update(dt, input, shake);
   const aimDirection = camera.getWorldDirection(new THREE.Vector3());
-  const aimPoint = camera.position.clone().add(aimDirection.multiplyScalar(100));
+  const aimPoint = player.getAimPoint();
   weapons.update(dt, input, aimPoint, enemies, input.fire);
   for (const enemy of enemies) {
     enemy.update(dt, player, terrain, enemyFire);
@@ -337,6 +338,10 @@ function onKey(event, isDown) {
   if (key === 'Digit3') weapons?.switchTo(2);
   if (key === 'KeyQ') weapons?.cycle(1);
   if (key === 'KeyR') weapons?.reload();
+  if (key === 'KeyV' && isDown && running && player) {
+    const mode = player.toggleView();
+    showMessage(mode === 'third' ? 'THIRD-PERSON VIEW' : 'COCKPIT VIEW', 1.3);
+  }
 }
 
 window.addEventListener('keydown', e => { onKey(e, true); if (e.code === 'Space') e.preventDefault(); });
@@ -444,6 +449,11 @@ const endFire = e => {
 };
 touchFire.addEventListener('pointerup', endFire);
 touchFire.addEventListener('pointercancel', endFire);
+el('touch-view').addEventListener('click', () => {
+  if (!player) return;
+  const mode = player.toggleView();
+  showMessage(mode === 'third' ? 'THIRD-PERSON VIEW' : 'COCKPIT VIEW', 1.3);
+});
 el('touch-weapon').addEventListener('click', () => weapons?.cycle(1));
 el('touch-reload').addEventListener('click', () => weapons?.reload());
 

@@ -16,6 +16,9 @@ export class Player {
     this.yaw = Math.PI;
     this.pitch = -0.07;
     this.height = EYE_HEIGHT;
+    this.viewMode = 'third';
+    this.cameraDistance = 13.5;
+    this.cameraHeight = 9.2;
     this.maxArmor = 100;
     this.armor = 100;
     this.recoil = 0;
@@ -74,12 +77,39 @@ export class Player {
     this.hitbox.position.y = this.position.y + 2.6;
     this.hitbox.position.z = this.position.z;
 
-    this.camera.position.set(
-      this.position.x + Math.sin(performance.now() * 0.01) * 0.012 * speed * 0.1 + cameraShake.x,
-      this.position.y + this.height + bob + cameraShake.kick,
-      this.position.z + cameraShake.y
-    );
-    this.camera.rotation.set(this.pitch - cameraShake.kick * 0.18, this.yaw, 0, 'YXZ');
+    const sway = Math.sin(performance.now() * 0.01) * 0.012 * speed * 0.1;
+    if (this.viewMode === 'third') {
+      const follow = 1 - Math.exp(-10 * dt);
+      const viewDistance = this.cameraDistance;
+      const viewHeight = this.cameraHeight;
+      const desired = new THREE.Vector3(
+        this.position.x + Math.sin(this.yaw) * viewDistance,
+        this.position.y + viewHeight + this.pitch * viewDistance * 0.8,
+        this.position.z + Math.cos(this.yaw) * viewDistance
+      );
+      if (!this.thirdCameraReady) {
+        this.thirdCamera = desired.clone();
+        this.thirdCameraReady = true;
+      }
+      this.thirdCamera.lerp(desired, follow);
+      this.camera.position.set(
+        this.thirdCamera.x + sway + cameraShake.x,
+        this.thirdCamera.y + bob + cameraShake.kick,
+        this.thirdCamera.z + cameraShake.y
+      );
+      this.camera.lookAt(
+        this.position.x + Math.sin(this.yaw) * -6,
+        this.position.y + 4.4 + this.pitch * -8,
+        this.position.z + Math.cos(this.yaw) * -6
+      );
+    } else {
+      this.camera.position.set(
+        this.position.x + sway + cameraShake.x,
+        this.position.y + this.height + bob + cameraShake.kick,
+        this.position.z + cameraShake.y
+      );
+      this.camera.rotation.set(this.pitch - cameraShake.kick * 0.18, this.yaw, 0, 'YXZ');
+    }
 
     this.rig.root.position.copy(this.position);
     const moveYaw = speed > 0.4 ? Math.atan2(this.velocity.x, this.velocity.z) : this.yaw;
@@ -90,7 +120,32 @@ export class Player {
     this.rig.torso.rotation.y = damp(this.rig.torso.rotation.y, clamp(this.torsoYaw, -0.85, 0.85), 9, dt);
     this.rig.hipBlock.rotation.y = damp(this.rig.hipBlock.rotation.y, clamp(-this.torsoYaw * 0.1, -0.1, 0.1), 6, dt);
     this.animator.update(dt, speed, targetSpeed, this.pitch, true);
-    this.rig.root.visible = false;
+    this.rig.root.visible = this.viewMode === 'third';
+    if (this.rig.root.visible) {
+      this.rig.root.traverse(obj => { if (obj.isMesh) obj.visible = true; });
+    }
+  }
+
+  muzzleWorld() {
+    for (const arm of this.rig.arms) {
+      if (!arm.muzzle) continue;
+      arm.muzzle.getWorldPosition(this._muzzlePosition || (this._muzzlePosition = new THREE.Vector3()));
+      return this._muzzlePosition.clone();
+    }
+    return null;
+  }
+
+  getAimPoint() {
+    if (this.viewMode === 'first') {
+      return this.camera.position.clone().add(this.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(100));
+    }
+    return this.camera.position.clone().add(this.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(100));
+  }
+
+  toggleView() {
+    this.viewMode = this.viewMode === 'third' ? 'first' : 'third';
+    this.thirdCameraReady = false;
+    return this.viewMode;
   }
 
   takeDamage(amount) {
@@ -108,6 +163,7 @@ export class Player {
     this.velocity.set(0, 0, 0);
     this.yaw = Math.PI;
     this.pitch = -0.07;
+    this.thirdCameraReady = false;
     this.armor = this.maxArmor;
   }
 }

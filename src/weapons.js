@@ -61,6 +61,7 @@ export class WeaponSystem {
   }
 
   update(dt, input, aimPoint, hostiles, firing) {
+    this._aimPoint = aimPoint;
     const weapon = this.weapon;
     this.cooldown = Math.max(0, this.cooldown - dt);
     this.heat = clamp(this.heat - dt * (this.overheated ? 0.34 : 0.22), 0, 1);
@@ -128,9 +129,13 @@ export class WeaponSystem {
     }
     this.ammo[this.index]--;
 
-    const origin = this.camera.position.clone()
-      .add(this.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(1.3))
-      .add(new THREE.Vector3(0.35, -0.55, 0));
+    const thirdPerson = this.player?.viewMode === 'third';
+    const muzzleWorld = thirdPerson ? this.player.muzzleWorld() : null;
+    const origin = thirdPerson && muzzleWorld
+      ? muzzleWorld.clone()
+      : this.camera.position.clone()
+        .add(this.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(1.3))
+        .add(new THREE.Vector3(0.35, -0.55, 0));
     const target = aimPoint.clone();
     const count = weapon.id === 'missile' ? weapon.shotCount : 1;
     for (let i = 0; i < count; i++) {
@@ -218,7 +223,8 @@ export class WeaponSystem {
           this.camera.getWorldDirection(forward);
           const aimTargets = [];
           for (const enemy of this.hostiles || []) aimTargets.push(enemy.group);
-          const raycaster = new THREE.Raycaster(this.camera.position, forward, 0, weaponRange(this.weapon));
+          const shotOrigin = this.player?.viewMode === 'third' && this.player?.muzzleWorld() ? this.player.muzzleWorld() : this.camera.position;
+          const raycaster = new THREE.Raycaster(shotOrigin, (this._aimPoint || aimPoint).clone().sub(shotOrigin).normalize(), 0, weaponRange(this.weapon));
           const hits = raycaster.intersectObjects(aimTargets, true);
           let enemy = null;
           if (hits.length) {
@@ -233,18 +239,18 @@ export class WeaponSystem {
             let nearest = null, nearestDistance = 3.2;
             for (const candidate of this.hostiles || []) {
               const center = candidate.group.position.clone().add(new THREE.Vector3(0, 4.2, 0));
-              const offset = center.clone().sub(this.camera.position);
+              const offset = center.clone().sub(shotOrigin);
               const along = offset.dot(forward);
               if (along <= 0) continue;
               const perpendicular = offset.clone().addScaledVector(forward, -along).length();
-              if (perpendicular < nearestDistance && this.terrain.hasLineOfSight(this.camera.position, center)) {
+              if (perpendicular < nearestDistance && this.terrain.hasLineOfSight(shotOrigin, center)) {
                 nearest = candidate;
                 nearestDistance = perpendicular;
               }
             }
             enemy = nearest;
           }
-          if (enemy && this.terrain.hasLineOfSight(this.camera.position, enemy.group.position.clone().add(new THREE.Vector3(0, 4.2, 0)))) {
+          if (enemy && this.terrain.hasLineOfSight(shotOrigin, enemy.group.position.clone().add(new THREE.Vector3(0, 4.2, 0)))) {
             this.onEvent?.('impact', { point: enemy.group.position.clone().add(new THREE.Vector3(0, 4.2, 0)), enemy, damage: p.damage, color: p.color });
           }
         }

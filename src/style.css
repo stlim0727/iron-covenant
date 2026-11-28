@@ -152,6 +152,7 @@ body.touch #touch-controls {
   position: absolute; right: 18px; bottom: 280px; display: flex; flex-direction: column; gap: 8px;
   pointer-events: auto;
 }
+body.touch #touch-actions { bottom: 330px; }
 #touch-actions button {
   width: 62px; padding: 8px 0; font-size: 12px; background: rgba(8,18,24,.85);
   color: var(--cyan); border: 1px solid rgba(100,224,255,.4); letter-spacing: .05em;
