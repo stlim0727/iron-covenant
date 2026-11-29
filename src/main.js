@@ -6,6 +6,7 @@ import { WeaponSystem, WEAPONS } from './weapons.js';
 import { clamp, damp } from './math.js';
 import { SEOUL_LANDMARKS } from './geo/geodata.js';
 import { PilotAI } from './ai/pilot.js';
+import { BUILD } from './build-info.js';
 
 const ARENAS = [
   { id: 'seoul', label: 'SEOUL URBAN ZONE', subtitle: 'DOWNTOWN — TERRARIUM DEM + PROCEDURAL COVER' },
@@ -47,6 +48,10 @@ hud.innerHTML = `
   <div id="damage-flash"></div>
   <div id="topbar">
     <div class="brand">IRON COVENANT<small>MECH COMBAT SIMULATOR // v0.1</small></div>
+    <div id="build-info" class="build-info">
+      <div><b id="build-commit">${BUILD.commit}</b> <span id="build-age">—</span></div>
+      <small id="build-message">${BUILD.message}</small>
+    </div>
     <button id="lobby-btn" title="Open lobby">LOBBY</button>
     <div id="mission"><div class="kills"><span id="kill-count">0</span> / <span id="kill-total">8</span> KILLS</div><div id="objective-line">ELIMINATE HOSTILE MECHS</div></div>
   </div>
@@ -310,6 +315,8 @@ function updateHud(dt) {
   armorBar.classList.toggle('low', player.armor < 35);
   el('jetpack-value').textContent = `${Math.round(player.jetpack * 100)}%`;
   el('jetpack-bar').style.width = `${player.jetpack * 100}%`;
+  const ageMinutes = Math.max(0, Math.floor((Date.now() - Date.parse(BUILD.committedAt)) / 60000));
+  el('build-age').textContent = ageMinutes < 1 ? 'just now' : `${ageMinutes} min ago`;
   el('weapon-name').textContent = weapons.weapon.name;
   el('ammo-value').textContent = weapons.ammo[weapons.index];
   el('reserve-value').textContent = weapons.reserve[weapons.index];

@@ -48,6 +48,9 @@ canvas { display: block; width: 100%; height: 100%; }
 }
 .brand { font-weight: 800; font-size: 16px; letter-spacing: .3em; color: var(--amber); }
 .brand small { display: block; font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: .18em; color: #78909c; }
+.build-info { text-align: center; font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #9fb6c2; letter-spacing: .08em; background: rgba(6,12,17,.72); border: 1px solid var(--line); padding: 5px 9px; }
+.build-info b { color: var(--cyan); font-weight: 400; }
+.build-info small { display: block; max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #d8e8ef; font-size: 9px; }
 #mission { text-align: right; font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .08em; }
 #lobby-btn { pointer-events: auto; font-size: 12px; letter-spacing: .12em; padding: 7px 12px; opacity: .85; }
 #jetpack-row { margin-top: 8px; display: flex; justify-content: space-between; }
@@ -170,6 +173,7 @@ body.touch #weapon .readout { font-size: 22px; }
 body.touch #topbar { padding: 12px 14px; }
 body.touch #bottom { padding: 12px 12px 16px; gap: 8px; }
 body.touch #objective-line { display: none; }
+body.touch .build-info small { max-width: 120px; }
 body.touch #overlay .card { padding: 22px 20px; }
 body.touch #overlay h1 { font-size: 38px; }
 body.touch #overlay .tagline { font-size: 10px; letter-spacing: .15em; margin-bottom: 14px; }
