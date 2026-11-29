@@ -3,8 +3,8 @@ import { clamp, damp } from './math.js';
 import { makeMech, MechAnimator } from './mech.js';
 
 const EYE_HEIGHT = 5.4;
-const WALK_SPEED = 7.2;
-const SPRINT_SPEED = 12.0;
+const WALK_SPEED = 11.0;
+const SPRINT_SPEED = 17.0;
 
 export class Player {
   constructor(camera, scene, terrain) {
@@ -57,7 +57,7 @@ export class Player {
     this.sprinting = input.sprint && input.forward && this.armor > 0;
     this.torsoYaw = 0;
     const targetSpeed = this.sprinting ? SPRINT_SPEED : WALK_SPEED;
-    const acceleration = this.sprinting ? 5.5 : 8;
+    const acceleration = this.sprinting ? 5 : 7;
     this.velocity.x = damp(this.velocity.x, wish.x * targetSpeed, acceleration, dt);
     this.velocity.z = damp(this.velocity.z, wish.z * targetSpeed, acceleration, dt);
 
@@ -133,7 +133,7 @@ export class Player {
 
     this.rig.root.position.copy(this.position);
     const moveYaw = speed > 0.4 ? Math.atan2(this.velocity.x, this.velocity.z) : this.yaw;
-    this.rig.root.rotation.y = damp(this.rig.root.rotation.y, moveYaw, 3.2, dt);
+    this.rig.root.rotation.y = damp(this.rig.root.rotation.y, moveYaw, 0.9, dt);
     this.torsoYaw = (this.yaw + Math.PI) - moveYaw;
     while (this.torsoYaw > Math.PI) this.torsoYaw -= Math.PI * 2;
     while (this.torsoYaw < -Math.PI) this.torsoYaw += Math.PI * 2;

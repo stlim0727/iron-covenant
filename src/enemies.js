@@ -18,7 +18,7 @@ export class Enemy {
     this.tier = tier;
     this.maxHp = 115 + tier * 28;
     this.hp = this.maxHp;
-    this.speed = 3.4 + tier * 0.25;
+    this.speed = 6.4 + tier * 0.4;
     this.attackRange = 54 + tier * 3;
     this.attackCooldown = 1 + Math.random() * 1.6;
     this.state = 'patrol';
@@ -216,7 +216,7 @@ export class Enemy {
     const velocity = this.group.userData.velocity;
     velocity.y = this.verticalVelocity;
     const facing = Math.atan2(player.position.x - this.group.position.x, player.position.z - this.group.position.z);
-    this.group.rotation.y = damp(this.group.rotation.y, facing, 1.6, dt);
+    this.group.rotation.y = damp(this.group.rotation.y, facing, 0.9, dt);
     this.animator.update(dt, Math.min(velocity.length(), this.speed), this.speed, 0, this.airborne);
   }
 

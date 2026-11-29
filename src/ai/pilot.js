@@ -123,7 +123,7 @@ export class PilotAI {
       this.thinkTimer = this.reaction * (0.7 + this.random() * 0.6);
       this.think(self, hostiles, terrain, now);
     }
-    const turnRate = 2.2;
+    const turnRate = 0.6;
     let delta = this.desiredYaw - self.yaw;
     while (delta > Math.PI) delta -= Math.PI * 2;
     while (delta < -Math.PI) delta += Math.PI * 2;

@@ -178,7 +178,7 @@ export class MechAnimator {
 
   update(dt, speed, maxSpeed, aimPitch = 0, aiming = false) {
     const normalized = clamp(speed / maxSpeed, 0, 1);
-    this.stride += dt * (0.6 + normalized * 2.35);
+    this.stride += dt * (0.8 + normalized * 3.2);
     const bob = Math.sin(this.stride * 2) * 0.025 * normalized;
     this.rig.torso.position.y = damp(this.rig.torso.position.y, 5.35 + bob, 4.5, dt);
     this.rig.hipBlock.position.y = damp(this.rig.hipBlock.position.y, 4.35 + bob * 0.45, 4, dt);
