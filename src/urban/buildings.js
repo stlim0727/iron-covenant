@@ -116,6 +116,7 @@ export function createDistrictBuildings(group, district, heightAt, options = {})
   });
   const batches = assets.geometries.map((geometry, archetype) => {
     const instances = records.filter(record => record.archetype === archetype);
+    instances.forEach(record => { record.batch = archetype; });
     if (!instances.length) return null;
     const mesh = new THREE.InstancedMesh(geometry, assets.material, instances.length);
     mesh.name = `seoul-buildings-${archetype}`;

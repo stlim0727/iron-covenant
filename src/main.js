@@ -57,6 +57,8 @@ hud.innerHTML = `
       <div class="label">Mech Integrity</div>
       <div class="readout"><span id="armor-value">100</span><span> / 100</span></div>
       <div class="bar"><i id="armor-bar"></i></div>
+      <div id="jetpack-row" class="label">JETPACK <span id="jetpack-value">100%</span></div>
+      <div class="bar"><i id="jetpack-bar"></i></div>
     </div>
     <div id="weapon" class="panel">
       <div id="weapon-name">AC/20 AUTOCANNON</div>
@@ -106,7 +108,7 @@ let wave = 0;
 let messageTimer = 0;
 let hitMarker = 0;
 let flashTimer = 0;
-const input = { forward: false, backward: false, left: false, right: false, sprint: false, fire: false };
+const input = { forward: false, backward: false, left: false, right: false, sprint: false, jetpack: false, descend: false, fire: false };
 const shake = { x: 0, y: 0, kick: 0 };
 const clock = new THREE.Clock();
 
@@ -305,6 +307,8 @@ function updateHud(dt) {
   const armorBar = el('armor-bar');
   armorBar.style.width = `${(player.armor / player.maxArmor) * 100}%`;
   armorBar.classList.toggle('low', player.armor < 35);
+  el('jetpack-value').textContent = `${Math.round(player.jetpack * 100)}%`;
+  el('jetpack-bar').style.width = `${player.jetpack * 100}%`;
   el('weapon-name').textContent = weapons.weapon.name;
   el('ammo-value').textContent = weapons.ammo[weapons.index];
   el('reserve-value').textContent = weapons.reserve[weapons.index];
@@ -369,12 +373,14 @@ function animate() {
 
 function onKey(event, isDown) {
   const key = event.code;
-  if (isDown && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'].includes(key)) disableDemo();
+  if (isDown && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight', 'Space', 'ControlLeft', 'ControlRight'].includes(key)) disableDemo();
   if (key === 'KeyW') input.forward = isDown;
   if (key === 'KeyS') input.backward = isDown;
   if (key === 'KeyA') input.left = isDown;
   if (key === 'KeyD') input.right = isDown;
   if (key === 'ShiftLeft' || key === 'ShiftRight') input.sprint = isDown;
+  if (key === 'Space') input.jetpack = isDown;
+  if (key === 'ControlLeft' || key === 'ControlRight') input.descend = isDown;
   if (!isDown) return;
   if (key === 'Digit1') weapons?.switchTo(0);
   if (key === 'Digit2') weapons?.switchTo(1);

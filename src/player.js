@@ -24,6 +24,9 @@ export class Player {
     this.recoil = 0;
     this.stepPhase = 0;
     this.sprinting = false;
+    this.jetpack = 1;
+    this.verticalVelocity = 0;
+    this.airborne = false;
     this.rig = makeMech({ team: 'player', scale: 1, variant: 1 });
     this.hitbox = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 5.2, 8), new THREE.MeshBasicMaterial({ visible: false }));
     this.hitbox.position.y = 2.6;
@@ -60,9 +63,26 @@ export class Player {
 
     this.position.x += this.velocity.x * dt;
     this.position.z += this.velocity.z * dt;
-    this.terrain.resolveMove(this.position, 1.9);
     const ground = this.terrain.heightAt(this.position.x, this.position.z);
-    this.position.y = damp(this.position.y, ground, 12, dt);
+    const thrust = Boolean(input.jetpack || input.jump);
+    if (thrust && this.jetpack > 0) {
+      this.jetpack = Math.max(0, this.jetpack - dt * 0.22);
+      this.verticalVelocity = damp(this.verticalVelocity, 9, 5, dt);
+      this.airborne = true;
+    } else {
+      this.verticalVelocity -= 22 * dt;
+    }
+    if (input.descend && this.airborne) this.verticalVelocity -= 12 * dt;
+    this.position.y += this.verticalVelocity * dt;
+    if (this.position.y <= ground + 0.05) {
+      this.position.y = ground;
+      this.verticalVelocity = 0;
+      this.airborne = false;
+      this.jetpack = Math.min(1, this.jetpack + dt * 0.32);
+    }
+    this.position.y = Math.max(this.position.y, ground);
+    this.terrain.resolveMove(this.position, 1.9);
+    this.position.y = Math.max(this.position.y, ground);
 
     const speed = Math.hypot(this.velocity.x, this.velocity.z);
     this.stepPhase += dt * (0.9 + speed * 0.42);

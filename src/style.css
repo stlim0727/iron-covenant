@@ -50,6 +50,8 @@ canvas { display: block; width: 100%; height: 100%; }
 .brand small { display: block; font-family: 'Share Tech Mono', monospace; font-size: 10px; letter-spacing: .18em; color: #78909c; }
 #mission { text-align: right; font-family: 'Share Tech Mono', monospace; font-size: 12px; letter-spacing: .08em; }
 #lobby-btn { pointer-events: auto; font-size: 12px; letter-spacing: .12em; padding: 7px 12px; opacity: .85; }
+#jetpack-row { margin-top: 8px; display: flex; justify-content: space-between; }
+#jetpack-bar { background: var(--cyan); }
 #mission .kills { font-size: 21px; color: var(--cyan); }
 #objective-line { color: #78909c; }
 

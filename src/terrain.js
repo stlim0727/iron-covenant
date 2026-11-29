@@ -140,6 +140,8 @@ export class Terrain {
       proxy.rotation.y = lot.yaw;
       proxy.userData.buildingCover = true;
       proxy.visible = true;
+      proxy.layers.disable(0);
+      proxy.layers.enable(1);
       this.group.add(proxy);
       this.obstacles.push({
         x: lot.x, z: lot.z, width: lot.width, depth: lot.depth,
@@ -346,9 +348,15 @@ export class Terrain {
     const segments = this.groundSegments;
     const gridX = (x / GROUND + 0.5) * segments;
     const gridZ = (-z / GROUND + 0.5) * segments;
-    const gx = Math.round(gridX), gz = Math.round(gridZ);
-    if (gx < 0 || gx > segments || gz < 0 || gz > segments) return 0;
-    return this.groundGeometry.attributes.position.getZ(gz * (segments + 1) + gx);
+    const col = Math.floor(gridX), row = Math.floor(gridZ);
+    if (col < 0 || col >= segments || row < 0 || row >= segments) return 0;
+    const pos = this.groundGeometry.attributes.position;
+    const a = row * (segments + 1) + col;
+    const h00 = pos.getZ(a), h10 = pos.getZ(a + 1);
+    const h01 = pos.getZ(a + segments + 1), h11 = pos.getZ(a + segments + 2);
+    const fx = gridX - col, fz = gridZ - row;
+    return fx + fz <= 1 ? h00 + (h10 - h00) * fx + (h01 - h00) * fz
+      : h11 + (h01 - h11) * (1 - fx) + (h10 - h11) * (1 - fz);
   }
 
   update(dt) {
@@ -359,6 +367,29 @@ export class Terrain {
     this.refreshTimer = 1.2;
     const before = this.terrainReady;
     this.sampleGround();
+    if (this.urban) {
+      for (const lot of this.urban.records) {
+        const height = this.heightAt(lot.x, lot.z);
+        lot.base = height - 0.5;
+      }
+      for (const obstacle of this.obstacles) {
+        if (!obstacle.cover) continue;
+        obstacle.base = this.heightAt(obstacle.x, obstacle.z) - 0.5;
+        obstacle.mesh.position.y = obstacle.base + obstacle.height / 2;
+      }
+      const dummy = new THREE.Object3D();
+      const seen = [0, 0, 0, 0];
+      for (const record of this.urban.records) {
+        const mesh = this.urban.batches[record.batch];
+        if (!mesh) continue;
+        dummy.position.set(record.x, record.base, record.z);
+        dummy.rotation.y = record.yaw;
+        dummy.scale.set(record.width, record.height, record.depth);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(seen[record.batch]++, dummy.matrix);
+      }
+      for (const mesh of this.urban.batches) mesh.instanceMatrix.needsUpdate = true;
+    }
     if (before !== this.terrainReady && this.onTerrainReady) this.onTerrainReady(this.terrainReady);
   }
 
@@ -386,7 +417,7 @@ export class Terrain {
         }
       }
     }
-    position.y = this.heightAt(position.x, position.z);
+    position.y = Math.max(position.y, this.heightAt(position.x, position.z));
   }
 
   hasLineOfSight(from, to) {
@@ -395,6 +426,7 @@ export class Terrain {
     if (distance < 0.01) return true;
     direction.normalize();
     const raycaster = new THREE.Raycaster(from, direction, 0.1, distance - 0.4);
+    raycaster.layers.enable(1);
     for (const obstacle of this.obstacles) {
       if (!obstacle.mesh) continue;
       obstacle.mesh.updateWorldMatrix(true, false);

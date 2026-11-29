@@ -5,6 +5,12 @@ import { PilotAI } from './ai/pilot.js';
 
 const ENEMY_NAMES = ['MARAUDER', 'WARHAWK', 'RAVEN', 'JUGGERNAUT', 'SPECTRE', 'VULCAN'];
 
+function jetpackLanded(enemy) {
+  enemy.rig.materials.primary.color.setHex(0x8b3a2e);
+  enemy.rig.materials.glow.emissive.setHex(0xff3a1e);
+  enemy.healthBar.position.y = 9.6;
+}
+
 export class Enemy {
   constructor(scene, position, index, tier = 0) {
     this.scene = scene;
@@ -22,6 +28,9 @@ export class Enemy {
     this.home = position.clone();
     this.flying = index % 3 === 2;
     this.hoverHeight = 10 + Math.random() * 7;
+    this.jetpack = 1;
+    this.verticalVelocity = 0;
+    this.airborne = this.flying;
     this.flightPhase = Math.random() * Math.PI * 2;
     this.flightRadius = 9 + Math.random() * 8;
     this.flightCenter = position.clone();
@@ -107,7 +116,7 @@ export class Enemy {
     this.flashTimer = Math.max(0, this.flashTimer - dt);
     this.rig.materials.glow.emissiveIntensity = this.flashTimer > 0 ? 5 : 2.4;
 
-    if (this.flying) this.updateFlight(dt, player);
+    if (this.airborne) this.updateFlight(dt, player, terrain);
 
     const toPlayer = player.position.clone().sub(this.group.position);
     toPlayer.y = 0;
@@ -141,11 +150,14 @@ export class Enemy {
       .addScaledVector(new THREE.Vector3(0, 0, -1), tactic.backward ? 1 : 0)
       .addScaledVector(new THREE.Vector3(-1, 0, 0), tactic.left ? 1 : 0)
       .addScaledVector(new THREE.Vector3(1, 0, 0), tactic.right ? 1 : 0);
-    const moveLength = this.flying ? 0 : move.length();
+    const moveLength = this.airborne ? Math.hypot(move.x, move.z) > 0 ? 1 : 0 : move.length();
     if (moveLength > 0) {
       move.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.group.rotation.y).normalize().multiplyScalar(this.speed * dt);
+      const beforeY = this.group.position.y;
       this.group.position.add(move);
       terrain.resolveMove(this.group.position, 2.3);
+      if (this.airborne) this.group.position.y = Math.max(beforeY, terrain.heightAt(this.group.position.x, this.group.position.z));
+      else this.group.position.y = terrain.heightAt(this.group.position.x, this.group.position.z);
     }
     if (!this.alerted && (distance < 32 || lineOfSight)) {
       this.alerted = true;
@@ -174,26 +186,38 @@ export class Enemy {
     }
   }
 
-  updateFlight(dt, player) {
-    this.flightPhase += dt * (0.42 + this.tier * 0.04);
-    const target = player.position;
-    const orbit = this.flightCenter.clone().lerp(target, 0.22);
-    const desired = new THREE.Vector3(
-      orbit.x + Math.cos(this.flightPhase) * this.flightRadius,
-      this.hoverHeight + Math.sin(this.flightPhase * 1.7) * 1.6,
-      orbit.z + Math.sin(this.flightPhase) * this.flightRadius
-    );
-    const previous = this.group.position.clone();
-    this.group.position.x = damp(this.group.position.x, desired.x, 1.6, dt);
-    this.group.position.y = damp(this.group.position.y, desired.y, 1.6, dt);
-    this.group.position.z = damp(this.group.position.z, desired.z, 1.6, dt);
-    const velocity = desired.sub(previous).divideScalar(Math.max(dt, 0.001));
-    this.group.userData.velocity.copy(velocity);
+  updateFlight(dt, player, terrain) {
+    const ground = terrain.heightAt(this.group.position.x, this.group.position.z);
+    if (this.jetpack > 0 && this.airborne) {
+      this.jetpack = Math.max(0, this.jetpack - dt * 0.16);
+      this.flightPhase += dt * (0.42 + this.tier * 0.04);
+      const orbit = this.flightCenter.clone().lerp(player.position, 0.22);
+      const desiredX = orbit.x + Math.cos(this.flightPhase) * this.flightRadius;
+      const desiredZ = orbit.z + Math.sin(this.flightPhase) * this.flightRadius;
+      const desiredY = ground + this.hoverHeight + Math.sin(this.flightPhase * 1.7) * 1.6;
+      const previous = this.group.position.clone();
+      this.group.position.x = damp(this.group.position.x, desiredX, 1.6, dt);
+      this.group.position.z = damp(this.group.position.z, desiredZ, 1.6, dt);
+      this.verticalVelocity = damp(this.verticalVelocity, (desiredY - this.group.position.y) * 1.5, 3, dt);
+    } else {
+      this.verticalVelocity -= 20 * dt;
+      this.group.rotation.z = damp(this.group.rotation.z, 0, 3, dt);
+      if (this.group.position.y <= ground + 0.05) {
+        this.group.position.y = ground;
+        this.verticalVelocity = 0;
+        this.airborne = false;
+        this.flying = false;
+        this.group.rotation.z = 0;
+        jetpackLanded(this);
+      }
+    }
+    this.group.position.y += this.verticalVelocity * dt;
+    this.group.position.y = Math.max(this.group.position.y, ground);
+    const velocity = this.group.userData.velocity;
+    velocity.y = this.verticalVelocity;
     const facing = Math.atan2(player.position.x - this.group.position.x, player.position.z - this.group.position.z);
     this.group.rotation.y = damp(this.group.rotation.y, facing, 2.5, dt);
-    const bank = clamp(-velocity.x * 0.004, -0.18, 0.18);
-    this.group.rotation.z = damp(this.group.rotation.z, bank, 4, dt);
-    this.animator.update(dt, Math.min(velocity.length(), this.speed), this.speed, 0, true);
+    this.animator.update(dt, Math.min(velocity.length(), this.speed), this.speed, 0, this.airborne);
   }
 
   dispose() {
