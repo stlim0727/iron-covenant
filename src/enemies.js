@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeMech, MechAnimator } from './mech.js';
 import { clamp, damp } from './math.js';
+import { PilotAI } from './ai/pilot.js';
 
 const ENEMY_NAMES = ['MARAUDER', 'WARHAWK', 'RAVEN', 'JUGGERNAUT', 'SPECTRE', 'VULCAN'];
 
@@ -28,6 +29,9 @@ export class Enemy {
     this.destination = position.clone();
     this.retarget = 0;
     this.rig = makeMech({ team: 'enemy', scale: 1, variant: index % 2 });
+    this.rig.materials.primary.color.setHex(0x8b3a2e);
+    this.rig.materials.secondary?.color?.setHex?.(0xa4553c);
+    this.rig.materials.glow.emissive.setHex(0xff3a1e);
     this.animator = new MechAnimator(this.rig);
     this.group = new THREE.Group();
     this.group.position.copy(position);
@@ -50,6 +54,8 @@ export class Enemy {
     this.flashTimer = 0;
     this.dead = false;
     this.deathTimer = 0;
+    this.pilot = new PilotAI({ seed: 400 + index * 37, reaction: 0.6 + Math.random() * 0.3,
+      aimError: 0.09, aggression: 0.6 + Math.random() * 0.25 });
   }
 
   makeHealthBar() {
@@ -86,8 +92,6 @@ export class Enemy {
       this.rig.materials.glow.emissiveIntensity = 0;
       this.rig.materials.primary.color.setHex(0x1b1717);
     } else {
-      const to = source.clone().sub(this.group.position);
-      this.group.rotation.y = Math.atan2(to.x, to.z);
       this.destination.copy(this.group.position);
       this.state = 'engage';
     }
@@ -129,29 +133,20 @@ export class Enemy {
       }
     }
 
-    let move = new THREE.Vector3();
-    if (this.flying) {
-      move.set(0, 0, 0);
-    } else if (lineOfSight && distance < this.attackRange) {
-      if (distance > this.attackRange * 0.72) move.copy(toPlayer).normalize();
-      else if (distance < this.attackRange * 0.4) move.copy(toPlayer).normalize().multiplyScalar(-1);
-      const strafe = new THREE.Vector3(-toPlayer.z, 0, toPlayer.x).normalize();
-      move.addScaledVector(strafe, Math.sin(this.index * 1.7 + performance.now() * 0.0003) * 0.55);
-    } else {
-      move.copy(this.destination).sub(this.group.position);
-      if (move.length() > 3) move.normalize();
-      else move.set(0, 0, 0);
-    }
-    move.y = 0;
-    const moveLength = move.length();
-    if (moveLength > 0.01) {
-      move.normalize().multiplyScalar(this.speed * dt);
+    const pilotSelf = { ...this, position: this.group.position, yaw: this.group.rotation.y, pitch: 0, weapons: null };
+    const tactic = this.pilot.update(dt, pilotSelf, [player], terrain, performance.now() / 1000);
+    this.group.rotation.y = pilotSelf.yaw;
+    const move = new THREE.Vector3();
+    move.set(tactic.forward ? 1 : 0, 0, 0)
+      .addScaledVector(new THREE.Vector3(0, 0, -1), tactic.backward ? 1 : 0)
+      .addScaledVector(new THREE.Vector3(-1, 0, 0), tactic.left ? 1 : 0)
+      .addScaledVector(new THREE.Vector3(1, 0, 0), tactic.right ? 1 : 0);
+    const moveLength = this.flying ? 0 : move.length();
+    if (moveLength > 0) {
+      move.applyAxisAngle(new THREE.Vector3(0, 1, 0), this.group.rotation.y).normalize().multiplyScalar(this.speed * dt);
       this.group.position.add(move);
       terrain.resolveMove(this.group.position, 2.3);
     }
-
-    const facing = Math.atan2(toPlayer.x, toPlayer.z);
-    this.group.rotation.y = damp(this.group.rotation.y, facing, 3.2, dt);
     if (!this.alerted && (distance < 32 || lineOfSight)) {
       this.alerted = true;
       this.ambushTimer = Math.min(this.ambushTimer, 0.8);
@@ -196,7 +191,8 @@ export class Enemy {
     this.group.userData.velocity.copy(velocity);
     const facing = Math.atan2(player.position.x - this.group.position.x, player.position.z - this.group.position.z);
     this.group.rotation.y = damp(this.group.rotation.y, facing, 2.5, dt);
-    this.group.rotation.z = damp(this.group.rotation.z, -velocity.x * 0.012, 2, dt);
+    const bank = clamp(-velocity.x * 0.004, -0.18, 0.18);
+    this.group.rotation.z = damp(this.group.rotation.z, bank, 4, dt);
     this.animator.update(dt, Math.min(velocity.length(), this.speed), this.speed, 0, true);
   }
 

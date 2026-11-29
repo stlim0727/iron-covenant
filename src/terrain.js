@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { fbm, mulberry32, seededRange } from './math.js';
+import { createSeoulGround } from './geo/seoulTerrain.js';
+import { planDistrict } from './urban/district.js';
+import { createDistrictBuildings } from './urban/buildings.js';
 
 const GROUND = 220;
 const palette = {
@@ -62,7 +65,10 @@ export class Terrain {
     this.group = new THREE.Group();
     this.obstacles = [];
     this.spawnPoints = [];
-    this.random = mulberry32({ hills: 11, city: 29, dungeon: 47 }[type]);
+    this.random = mulberry32({ hills: 11, city: 29, dungeon: 47, seoul: 71 }[type]);
+    this.terrainReady = false;
+    this.urban = null;
+    this.ground = type === 'seoul' ? createSeoulGround() : null;
     this.mats = materials();
     scene.add(this.group);
 
@@ -71,6 +77,7 @@ export class Terrain {
     if (type === 'hills') this.buildHills();
     if (type === 'city') this.buildCity();
     if (type === 'dungeon') this.buildDungeon();
+    if (type === 'seoul') this.buildSeoul();
     this.setLighting(scene);
   }
 
@@ -86,7 +93,9 @@ export class Terrain {
   }
 
   setLighting(scene) {
-    if (this.type === 'dungeon') {
+    if (this.type === 'seoul') {
+      this.ambient = { color: 0xc1d6e4, intensity: 1.85, fog: 0xb6c7d1, fogNear: 60, fogFar: 230 };
+    } else if (this.type === 'dungeon') {
       this.ambient = { color: 0x9099b2, intensity: 1.45, fog: 0x1d1a26, fogNear: 26, fogFar: 110 };
     } else if (this.type === 'city') {
       this.ambient = { color: 0x8aa0b8, intensity: 1.5, fog: 0x8a9ba8, fogNear: 40, fogFar: 170 };
@@ -102,6 +111,80 @@ export class Terrain {
   }
 
   addSpawn(x, z) { this.spawnPoints.push(new THREE.Vector3(x, 0, z)); }
+
+  buildSeoul() {
+    const segments = 72;
+    const geo = new THREE.PlaneGeometry(GROUND, GROUND, segments, segments);
+    const ground = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x46554e, roughness: 0.98 }));
+    this.ambient = { color: 0xc1d6e4, intensity: 1.85, fog: 0xb6c7d1, fogNear: 60, fogFar: 230 };
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    this.group.add(ground);
+    this.groundGeometry = geo;
+    this.groundSegments = segments;
+    this.groundMesh = ground;
+    this.terrainReady = true;
+    this.sampleGround();
+
+    const district = planDistrict((x, z) => this.heightAt(x, z), {
+      radius: 96, spacing: 22, roadWidth: 8, lotSize: 13, sampleStep: 4,
+      maxGrade: 0.8, maxCrossSlope: 0.9, maxLotSlope: 0.9, maxFoundation: 12,
+    });
+    this.urban = createDistrictBuildings(this.group, district, (x, z) => this.heightAt(x, z));
+    for (const lot of this.urban.records) {
+      const proxy = new THREE.Mesh(
+        new THREE.BoxGeometry(lot.width, lot.height, lot.depth),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
+      );
+      proxy.position.set(lot.x, lot.base + lot.height / 2, lot.z);
+      proxy.rotation.y = lot.yaw;
+      proxy.userData.buildingCover = true;
+      proxy.visible = true;
+      this.group.add(proxy);
+      this.obstacles.push({
+        x: lot.x, z: lot.z, width: lot.width, depth: lot.depth,
+        height: lot.height, base: lot.base, rotationY: lot.yaw, mesh: proxy,
+        cover: true,
+      });
+    }
+    const roadMat = new THREE.MeshStandardMaterial({ color: 0x34393d, roughness: 0.95 });
+    for (const polygon of district.polygons) {
+      const xs = polygon.map(p => p.x), zs = polygon.map(p => p.z);
+      const width = Math.max(...xs) - Math.min(...xs);
+      const depth = Math.max(...zs) - Math.min(...zs);
+      const road = new THREE.Mesh(new THREE.PlaneGeometry(width, depth), roadMat);
+      road.rotation.x = -Math.PI / 2;
+      road.position.set((Math.max(...xs) + Math.min(...xs)) / 2,
+        this.heightAt((Math.max(...xs) + Math.min(...xs)) / 2, (Math.max(...zs) + Math.min(...zs)) / 2) + 0.08,
+        (Math.max(...zs) + Math.min(...zs)) / 2);
+      road.receiveShadow = true;
+      this.group.add(road);
+    }
+    const coverSpots = [[-46, -36], [42, 38], [-38, 48], [54, -44], [0, 62], [0, -64]];
+    for (const [x, z] of coverSpots) {
+      this.addObstacle(x, z, 5, 3.2, 2.8, this.mats.concrete, (x + z) * 0.02);
+      this.addSpawn(x * 1.15, z * 1.15);
+    }
+    perimeter(this.group, this.mats);
+  }
+
+  sampleGround() {
+    if (!this.groundGeometry || !this.ground) return;
+    const pos = this.groundGeometry.attributes.position;
+    const previousReady = this.terrainReady;
+    let ready = 0;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), z = -pos.getY(i);
+      const height = this.ground.heightAt(x, z);
+      if (this.ground.isReady(x, z)) ready++;
+      pos.setZ(i, height);
+    }
+    pos.needsUpdate = true;
+    this.groundGeometry.computeVertexNormals();
+    const readyRatio = ready / pos.count;
+    const readyNow = readyRatio > 0.5;
+    if (previousReady !== readyNow) this.terrainReady = readyNow;
+  }
 
   buildHills() {
     const segments = 56;
@@ -259,13 +342,24 @@ export class Terrain {
   }
 
   heightAt(x, z) {
-    if (this.type !== 'hills' || !this.groundGeometry) return 0;
+    if (!this.groundGeometry || (this.type !== 'hills' && this.type !== 'seoul')) return 0;
     const segments = this.groundSegments;
     const gridX = (x / GROUND + 0.5) * segments;
     const gridZ = (-z / GROUND + 0.5) * segments;
     const gx = Math.round(gridX), gz = Math.round(gridZ);
     if (gx < 0 || gx > segments || gz < 0 || gz > segments) return 0;
     return this.groundGeometry.attributes.position.getZ(gz * (segments + 1) + gx);
+  }
+
+  update(dt) {
+    if (this.type !== 'seoul' || !this.ground) return;
+    this.ground.update(0, 0);
+    this.refreshTimer = (this.refreshTimer ?? 0) - dt;
+    if (this.refreshTimer > 0) return;
+    this.refreshTimer = 1.2;
+    const before = this.terrainReady;
+    this.sampleGround();
+    if (before !== this.terrainReady && this.onTerrainReady) this.onTerrainReady(this.terrainReady);
   }
 
   resolveMove(position, radius, playerHeight = 3.4) {
@@ -301,8 +395,12 @@ export class Terrain {
     if (distance < 0.01) return true;
     direction.normalize();
     const raycaster = new THREE.Raycaster(from, direction, 0.1, distance - 0.4);
-    const hits = raycaster.intersectObjects(this.obstacles.filter(o => o.mesh).map(o => o.mesh), false);
-    return hits.length === 0;
+    for (const obstacle of this.obstacles) {
+      if (!obstacle.mesh) continue;
+      obstacle.mesh.updateWorldMatrix(true, false);
+      if (raycaster.intersectObject(obstacle.mesh, false).length) return false;
+    }
+    return true;
   }
 
   blocksLine(from, to) {

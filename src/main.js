@@ -4,8 +4,11 @@ import { Player } from './player.js';
 import { Enemy } from './enemies.js';
 import { WeaponSystem, WEAPONS } from './weapons.js';
 import { clamp, damp } from './math.js';
+import { SEOUL_LANDMARKS } from './geo/geodata.js';
+import { PilotAI } from './ai/pilot.js';
 
 const ARENAS = [
+  { id: 'seoul', label: 'SEOUL URBAN ZONE', subtitle: 'DOWNTOWN — TERRARIUM DEM + PROCEDURAL COVER' },
   { id: 'hills', label: 'IRON RIDGE', subtitle: 'HIGHLAND PROVING GROUND' },
   { id: 'city', label: 'NEON RUINS', subtitle: 'URBAN COMBAT ZONE' },
   { id: 'dungeon', label: 'THE VAULT', subtitle: 'SUBTERRANEAN COMPLEX' },
@@ -44,6 +47,7 @@ hud.innerHTML = `
   <div id="damage-flash"></div>
   <div id="topbar">
     <div class="brand">IRON COVENANT<small>MECH COMBAT SIMULATOR // v0.1</small></div>
+    <button id="lobby-btn" title="Open lobby">LOBBY</button>
     <div id="mission"><div class="kills"><span id="kill-count">0</span> / <span id="kill-total">8</span> KILLS</div><div id="objective-line">ELIMINATE HOSTILE MECHS</div></div>
   </div>
   <div id="crosshair"><i></i></div>
@@ -92,6 +96,8 @@ const centerMsg = el('center-msg');
 const damageFlash = el('damage-flash');
 
 let terrain, player, weapons, enemies = [];
+let demoPilot = null;
+let demoMode = false;
 let arenaIndex = 0;
 let running = false;
 let kills = 0;
@@ -157,28 +163,54 @@ function startGame() {
   skyLight.color.setHex(terrain.ambient.color);
   skyLight.intensity = terrain.ambient.intensity;
   sun.intensity = arena.id === 'dungeon' ? 1.5 : arena.id === 'city' ? 2.2 : 2.7;
+  if (arena.id === 'seoul') sun.intensity = 2.4;
+  if (terrain.ground) {
+    terrain.onTerrainReady = ready => {
+      if (ready) showMessage('TERRAIN STREAM READY // TERRARIUM DEM', 2.2);
+    };
+  }
   player = new Player(camera, scene, terrain);
   weapons = new WeaponSystem(scene, camera, terrain, onWeaponEvent);
+  demoPilot = new PilotAI({ seed: 8102, reaction: 0.5, aimError: 0.07, aggression: 0.95 });
+  demoMode = true;
   enemies = [];
   kills = 0;
   wave = 0;
   killTotal = 8;
   el('kill-total').textContent = killTotal;
+  if (arena.id === 'seoul') {
+    const position = terrain.ground.fromWgs84(SEOUL_LANDMARKS[0].lat, SEOUL_LANDMARKS[0].lon);
+    console.info('Seoul anchor offset', SEOUL_LANDMARKS[0].name, position);
+  }
   spawnWave();
   overlay.classList.add('hidden');
   running = true;
   showMessage(`${arena.label} // ${arena.subtitle}`, 3);
-  if (!isTouch) renderer.domElement.requestPointerLock?.()?.catch?.(() => showMessage('CLICK THE VIEW TO CAPTURE MOUSE', 2));
+  showMessage('AUTO DEMO // TAKE CONTROL WITH WASD OR MOUSE', 3.5);
+  if (!isTouch && !headlessDemo) {
+    renderer.domElement.requestPointerLock?.()?.catch?.(() => {
+      if (!demoMode) showMessage('CLICK THE VIEW TO CAPTURE MOUSE', 2);
+    });
+  }
 }
 
 function disposeWorld() {
   if (terrain) scene.remove(terrain.group);
+  terrain?.ground?.dispose?.();
+  terrain?.urban?.assets?.dispose?.();
   if (player) scene.remove(player.rig.root);
   for (const enemy of enemies) enemy.dispose();
   if (weapons) {
     for (const p of weapons.projectiles) scene.remove(p.mesh);
     for (const e of weapons.effects) scene.remove(e.object);
   }
+}
+
+function disableDemo(reason) {
+  if (!demoMode) return;
+  demoMode = false;
+  Object.keys(input).forEach(key => { input[key] = false; });
+  showMessage(reason || 'PILOT CONTROL — MANUAL', 1.6);
 }
 
 function spawnWave() {
@@ -298,10 +330,20 @@ function updateHud(dt) {
 
 function update(dt) {
   if (!running) return;
-  player.update(dt, input, shake);
+  terrain.update?.(dt);
+  const now = clock.elapsedTime;
+  let activeInput = input;
+  if (demoMode && demoPilot) {
+    const pilotSelf = { ...player, weapons, yaw: player.yaw, pitch: player.pitch };
+    activeInput = demoPilot.update(dt, pilotSelf, enemies, terrain, now);
+    player.yaw = pilotSelf.yaw;
+    player.pitch = pilotSelf.pitch;
+    if (weapons.weapon.charge && weapons.charge > 0.82) activeInput.fire = false;
+  }
+  player.update(dt, activeInput, shake);
   const aimDirection = camera.getWorldDirection(new THREE.Vector3());
-  const aimPoint = player.getAimPoint();
-  weapons.update(dt, input, aimPoint, enemies, input.fire);
+  const aimPoint = demoMode && demoPilot ? demoPilot.aimPoint(camera, player.getAimPoint()) : player.getAimPoint();
+  weapons.update(dt, activeInput, aimPoint, enemies, activeInput.fire);
   for (const enemy of enemies) {
     enemy.update(dt, player, terrain, enemyFire);
     if (enemy.dead && enemy.deathTimer <= 0) {
@@ -327,6 +369,7 @@ function animate() {
 
 function onKey(event, isDown) {
   const key = event.code;
+  if (isDown && ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'ShiftRight'].includes(key)) disableDemo();
   if (key === 'KeyW') input.forward = isDown;
   if (key === 'KeyS') input.backward = isDown;
   if (key === 'KeyA') input.left = isDown;
@@ -351,13 +394,15 @@ function fireUp() { input.fire = false; }
 window.addEventListener('mousedown', e => {
   if (isTouch) return;
   if (e.button !== 0) return;
+  disableDemo();
   fireDown();
   if (running && document.pointerLockElement !== renderer.domElement) {
     renderer.domElement.requestPointerLock?.()?.catch?.(() => {});
   }
 });
 window.addEventListener('mouseup', e => { if (e.button === 0) fireUp(); });
-window.__mech = { get game() { return { player, weapons, enemies, terrain, scene, renderer, camera, input, get running() { return running; } }; } };
+window.__mech = { get game() { return { player, weapons, enemies, terrain, scene, renderer, camera, input,
+  get demoPilot() { return demoPilot; }, get running() { return running; } }; } };
 window.addEventListener('contextmenu', e => e.preventDefault());
 window.addEventListener('mousemove', e => {
   if (running && document.pointerLockElement === renderer.domElement) player.look(e.movementX, e.movementY);
@@ -456,6 +501,33 @@ el('touch-view').addEventListener('click', () => {
 });
 el('touch-weapon').addEventListener('click', () => weapons?.cycle(1));
 el('touch-reload').addEventListener('click', () => weapons?.reload());
+el('lobby-btn').addEventListener('click', () => {
+  disableDemo('LOBBY');
+  showMenu();
+});
+
+const params = new URLSearchParams(location.search);
+const headlessDemo = params.get('headless') === '1';
+if (headlessDemo) {
+  const originalRender = renderer.render.bind(renderer);
+  renderer.render = () => {};
+  window.__mech.step = (seconds = 10, step = 1 / 30) => {
+    for (let i = 0; i < seconds / step; i++) {
+      clock.getDelta();
+      update(step);
+    }
+    const game = window.__mech.game;
+    return {
+      time: seconds, player: [game.player.position.x, game.player.position.z, game.player.armor],
+      ammo: game.weapons.ammo[0], kills, enemies: game.enemies.length,
+      states: game.enemies.map(enemy => enemy.pilot.state),
+      demoState: game.demoPilot.state,
+    };
+  };
+}
+if (params.get('demo') !== '0') {
+  requestAnimationFrame(() => startGame());
+}
 
 showMenu();
 animate();
