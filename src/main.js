@@ -119,6 +119,7 @@ function showMessage(text, duration = 2.2) {
 
 function showMenu() {
   running = false;
+  demoMode = false;
   overlay.classList.remove('hidden');
   document.exitPointerLock?.();
   const cards = ARENAS.map((arena, i) => `

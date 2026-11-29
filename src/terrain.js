@@ -176,7 +176,7 @@ export class Terrain {
     const previousReady = this.terrainReady;
     let ready = 0;
     for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = -pos.getY(i);
+      const x = pos.getX(i), z = pos.getY(i);
       const height = this.ground.heightAt(x, z);
       if (this.ground.isReady(x, z)) ready++;
       pos.setZ(i, height);
