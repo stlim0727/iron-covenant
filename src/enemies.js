@@ -216,7 +216,7 @@ export class Enemy {
     const velocity = this.group.userData.velocity;
     velocity.y = this.verticalVelocity;
     const facing = Math.atan2(player.position.x - this.group.position.x, player.position.z - this.group.position.z);
-    this.group.rotation.y = damp(this.group.rotation.y, facing, 2.5, dt);
+    this.group.rotation.y = damp(this.group.rotation.y, facing, 1.6, dt);
     this.animator.update(dt, Math.min(velocity.length(), this.speed), this.speed, 0, this.airborne);
   }
 

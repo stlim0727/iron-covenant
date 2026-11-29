@@ -178,31 +178,31 @@ export class MechAnimator {
 
   update(dt, speed, maxSpeed, aimPitch = 0, aiming = false) {
     const normalized = clamp(speed / maxSpeed, 0, 1);
-    this.stride += dt * (0.6 + normalized * 2.35);
-    const bob = Math.sin(this.stride * 2) * 0.07 * normalized;
-    this.rig.torso.position.y = 5.35 + bob;
-    this.rig.hipBlock.position.y = 4.35 + bob * 0.6;
-    this.rig.torso.rotation.z = Math.sin(this.stride) * 0.03 * normalized;
-    this.rig.torso.rotation.x = damp(this.rig.torso.rotation.x, aimPitch * 0.18 + (aiming ? 0.04 : 0), 6, dt);
-    this.rig.torso.position.z = -this.recoil * 0.42;
-    this.recoil = damp(this.recoil, 0, 7, dt);
+    this.stride += dt * (0.35 + normalized * 1.05);
+    const bob = Math.sin(this.stride * 2) * 0.025 * normalized;
+    this.rig.torso.position.y = damp(this.rig.torso.position.y, 5.35 + bob, 4.5, dt);
+    this.rig.hipBlock.position.y = damp(this.rig.hipBlock.position.y, 4.35 + bob * 0.45, 4, dt);
+    this.rig.torso.rotation.z = damp(this.rig.torso.rotation.z, Math.sin(this.stride) * 0.012 * normalized, 3.5, dt);
+    this.rig.torso.rotation.x = damp(this.rig.torso.rotation.x, aimPitch * 0.11 + (aiming ? 0.025 : 0), 3.2, dt);
+    this.rig.torso.position.z = damp(this.rig.torso.position.z, -this.recoil * 0.28, 4, dt);
+    this.recoil = damp(this.recoil, 0, 3.5, dt);
 
     for (const leg of this.rig.legs) {
       const wave = Math.sin(this.stride + leg.phase);
       const lift = Math.max(0, wave);
-      const reach = Math.cos(this.stride + leg.phase) * 0.48 * normalized;
-      leg.hip.rotation.x = damp(leg.hip.rotation.x, reach + this.recoil * 0.12, 12, dt);
-      leg.upper.rotation.x = damp(leg.upper.rotation.x, -reach * 0.45 - lift * 0.38 * normalized, 12, dt);
-      leg.knee.rotation.x = damp(leg.knee.rotation.x, lift * 0.85 * normalized + 0.12, 12, dt);
-      leg.ankle.rotation.x = damp(leg.ankle.rotation.x, -lift * 0.3 * normalized, 12, dt);
-      leg.hip.position.y = 4.5 - lift * 0.18 * normalized;
+      const reach = Math.cos(this.stride + leg.phase) * 0.32 * normalized;
+      leg.hip.rotation.x = damp(leg.hip.rotation.x, reach + this.recoil * 0.06, 5.5, dt);
+      leg.upper.rotation.x = damp(leg.upper.rotation.x, -reach * 0.4 - lift * 0.22 * normalized, 5, dt);
+      leg.knee.rotation.x = damp(leg.knee.rotation.x, lift * 0.5 * normalized + 0.08, 5, dt);
+      leg.ankle.rotation.x = damp(leg.ankle.rotation.x, -lift * 0.18 * normalized, 4.5, dt);
+      leg.hip.position.y = damp(leg.hip.position.y, 4.5 - lift * 0.09 * normalized, 4, dt);
     }
     for (const arm of this.rig.arms) {
-      const swing = Math.sin(this.stride + arm.side * Math.PI * 0.5) * 0.18 * normalized;
-      arm.shoulder.rotation.x = damp(arm.shoulder.rotation.x, aiming ? -0.09 : swing, 9, dt);
-      arm.shoulder.rotation.z = damp(arm.shoulder.rotation.z, arm.side > 0 ? 0.12 : -0.16, 9, dt);
-      arm.elbow.rotation.x = damp(arm.elbow.rotation.x, aiming ? -0.14 : 0.12 + swing * 0.4, 9, dt);
-      arm.wrist.rotation.x = damp(arm.wrist.rotation.x, aiming ? -0.12 : 0.05, 9, dt);
+      const swing = Math.sin(this.stride + arm.side * Math.PI * 0.5) * 0.08 * normalized;
+      arm.shoulder.rotation.x = damp(arm.shoulder.rotation.x, aiming ? -0.07 : swing, 4.5, dt);
+      arm.shoulder.rotation.z = damp(arm.shoulder.rotation.z, arm.side > 0 ? 0.1 : -0.12, 4, dt);
+      arm.elbow.rotation.x = damp(arm.elbow.rotation.x, aiming ? -0.1 : 0.08 + swing * 0.3, 4, dt);
+      arm.wrist.rotation.x = damp(arm.wrist.rotation.x, aiming ? -0.09 : 0.04, 4, dt);
     }
   }
 

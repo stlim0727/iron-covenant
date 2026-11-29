@@ -133,7 +133,7 @@ export class Player {
 
     this.rig.root.position.copy(this.position);
     const moveYaw = speed > 0.4 ? Math.atan2(this.velocity.x, this.velocity.z) : this.yaw;
-    this.rig.root.rotation.y = moveYaw;
+    this.rig.root.rotation.y = damp(this.rig.root.rotation.y, moveYaw, 3.2, dt);
     this.torsoYaw = (this.yaw + Math.PI) - moveYaw;
     while (this.torsoYaw > Math.PI) this.torsoYaw -= Math.PI * 2;
     while (this.torsoYaw < -Math.PI) this.torsoYaw += Math.PI * 2;
