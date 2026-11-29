@@ -1,5 +1,5 @@
 export const BUILD = Object.freeze({
-  commit: '4b20aa6',
+  commit: '__COMMIT__',
   message: 'Show build commit info in HUD',
-  committedAt: '2026-11-29T03:14:00Z',
+  committedAt: '2026-11-29T03:15:00Z',
 });
